@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BodyScope – Explore the Human Body in 3D</title>
+<meta name="claude:search" content="BodyScope is an interactive 3D human body explorer for school students. Click any bone, muscle or organ to read NCERT-based notes, switch skin, muscle, bone and organ layers on or off, remove single parts, and ask an AI tutor questions. Similar to a 3D anatomy atlas or biology learning app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6fb;--panel:#fff;--ink:#16202e;--muted:#5b6778;--line:#dbe1ea;--accent:#2563eb;--accent-ink:#fff;--chip:#eef2f9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1220;--panel:#151c2e;--ink:#e8edf7;--muted:#9aa7bd;--line:#26314a;--accent:#5b8cff;--accent-ink:#0b1020;--chip:#1d2740}}
+:root[data-theme="dark"]{--bg:#0d1220;--panel:#151c2e;--ink:#e8edf7;--muted:#9aa7bd;--line:#26314a;--accent:#5b8cff;--accent-ink:#0b1020;--chip:#1d2740}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:12px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}header p{margin:0;color:var(--muted);font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:14px;padding:0 14px 14px;height:calc(100vh - 66px);min-height:560px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+#stage{position:relative;flex:1;min-height:360px;background:radial-gradient(circle at 50% 35%,#24345c,#0a0f1d);touch-action:none}
+#stage canvas{display:block;width:100%;height:100%;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-top:1px solid var(--line)}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+#tip{position:absolute;left:10px;top:10px;background:rgba(10,15,29,.8);color:#fff;border-radius:8px;padding:4px 10px;font-size:13px;pointer-events:none}
+#hint{position:absolute;right:10px;bottom:8px;color:#b8c4dd;font-size:12px;pointer-events:none}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:11px;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.pane{padding:14px;overflow:auto;flex:1;min-height:0}
+.pane h2{margin:0 0 4px;font-size:20px}
+.tag{display:inline-block;font-size:12px;background:var(--chip);border-radius:6px;padding:2px 8px;color:var(--muted);margin-right:4px}
+.pane ul{padding-left:20px;margin:10px 0}.pane li{margin:6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+details{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:6px 10px}
+summary{cursor:pointer;font-weight:600}
+.plist{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.plist .chip.off{text-decoration:line-through;opacity:.55}
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.m{max-width:90%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}
+.m.u{align-self:flex-end;background:var(--accent);color:var(--accent-ink)}
+.m.b{align-self:flex-start;background:var(--chip)}
+#chat{display:none;flex-direction:column;flex:1;min-height:0}
+#chat.on{display:flex}
+#sug{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 8px}
+#f{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+#q{flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.note{font-size:12px;color:var(--muted);padding:0 14px 10px}
+@media(max-width:860px){main{grid-template-columns:1fr;height:auto}#stage{height:55vh}.card.side{min-height:480px}}
+</style>
+</head>
+<body>
+<header><h1>🫀 BodyScope</h1><p>Rotate the body, tap any part to learn it (NCERT Class 11 Biology), peel layers, and ask the AI tutor.</p></header>
+<main>
+  <section class="card">
+    <div id="stage"><div id="tip">Drag to rotate · scroll/pinch to zoom</div><div id="hint">Tap a bone, muscle or organ</div></div>
+    <div class="bar" id="layers" role="group" aria-label="Layers">
+      <button class="chip" data-l="skin" aria-pressed="true">Skin</button>
+      <button class="chip" data-l="muscles" aria-pressed="false">Muscles</button>
+      <button class="chip" data-l="bones" aria-pressed="true">Bones</button>
+      <button class="chip" data-l="organs" aria-pressed="true">Organs</button>
+      <span style="flex:1"></span>
+      <button class="chip" id="rst">Reset view</button>
+    </div>
+  </section>
+  <section class="card side">
+    <div class="tabs" role="tablist"><button role="tab" id="t1" aria-selected="true">📘 Learn</button><button role="tab" id="t2" aria-selected="false">🤖 Ask AI</button></div>
+    <div class="pane" id="learn"></div>
+    <div id="chat">
+      <div id="log"></div>
+      <div id="sug"></div>
+      <form id="f"><input id="q" placeholder="Ask anything about the human body…" autocomplete="off"><button class="btn" id="go">Send</button></form>
+    </div>
+    <div class="note">Notes are short summaries based on NCERT Biology (Class 11, Ch 16, 17, 18, 20, 21). Always confirm with your textbook.</div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const E=(p,k,m,q)=>({t:'e',p,k,m,q}),S=(a,b,r,m,q)=>({t:'s',a,b,r,m,q}),R=(y,rad)=>({t:'r',y,rad}),U=(pts,r,n)=>({t:'u',pts,r,n});
+const COMMON=["Skeletal muscles are striated and voluntary. They are joined to bones by tendons and make up about 40–50% of an adult’s body weight (Ch 20).","Contraction follows the sliding filament theory: actin filaments slide over myosin in each sarcomere, using Ca²⁺ and ATP."];
+const vert=[];for(let i=0;i<14;i++){const y=15.3-i*.36,z=-.45-.1*Math.sin(i/13*Math.PI*1.3);vert.push(E([0,y,z],[.3,.19,.27]),E([0,y-.02,z-.3],[.08,.16,.2]));if(i>3)vert.push(E([.3,y,z-.12],[.2,.05,.09],1))}
+const coil=[];for(let r=0;r<7;r++){const y=9.55+r*.14;for(let k=0;k<=8;k++){const x=(-.65+1.3*k/8)*(r%2?1:-1);coil.push([x,y+.05*Math.sin(k*2.4),.38+.08*Math.sin(k+r)])}}
+const ribs=[];[.95,1.15,1.28,1.35,1.35,1.3,1.2,1.1].forEach((r,i)=>ribs.push(R(14.4-i*.38,r)));
+const P=[
+// BONES
+{id:'skull',n:'Skull',l:'bones',c:'Class 11 · Ch 20',f:["The skull has 22 bones: 8 cranial bones form the cranium (protects the brain) and 14 are facial bones.","It is part of the axial skeleton (80 bones). Skull bones are joined by fibrous, immovable joints.","The skull meets the vertebral column with two occipital condyles (dicondylic skull).","The U-shaped hyoid bone lies at the base of the buccal cavity; each middle ear has 3 ossicles (malleus, incus, stapes)."],s:[E([0,16.9,-.05],[.82,.92,.98]),E([0,16.15,.42],[.58,.62,.5]),E([.42,16.15,.65],[.2,.13,.15],1),S([.5,16,.05],[0,15.45,.62],.09,1),E([0,15.8,.75],[.1,.28,.1])]},
+{id:'spine',n:'Vertebral column',l:'bones',c:'Class 11 · Ch 20',f:["26 vertebrae in a series: 7 cervical, 12 thoracic, 5 lumbar, 1 sacral (fused) and 1 coccygeal (fused).","It runs dorsally from the base of the skull and protects the spinal cord, which passes through the neural canal.","It supports the head and gives attachment to ribs and back muscles.","The first cervical vertebra, the atlas, articulates with the skull’s occipital condyles."],s:vert},
+{id:'ribs',n:'Rib cage & sternum',l:'bones',c:'Class 11 · Ch 20',f:["12 pairs of ribs: thin, flat, curved bones joined to the thoracic vertebrae at the back and to the sternum in front.","First 7 pairs are true ribs; the 8th, 9th and 10th are false (vertebrochondral) ribs; the 11th and 12th are floating ribs.","Thoracic vertebrae + ribs + sternum form the rib cage, which protects the heart and lungs and helps breathing (Ch 17)."],s:[...ribs,E([0,13.5,.88],[.2,.95,.1]),E([0,14.55,.84],[.38,.28,.1])]},
+{id:'shoulder',n:'Pectoral girdle (clavicle & scapula)',l:'bones',c:'Class 11 · Ch 20',f:["Each half of the pectoral girdle has a clavicle (collar bone) and a scapula (shoulder blade).","The scapula is a large triangular flat bone between the 2nd and 7th ribs on the back. Its spine ends as the acromion, which meets the clavicle.","The glenoid cavity below the acromion receives the head of the humerus, forming the ball-and-socket shoulder joint."],s:[S([.3,14.9,.55],[1.7,14.85,.1],.09,1),E([1.4,14.1,-.55],[.55,.85,.1],1)]},
+{id:'humerus',n:'Humerus',l:'bones',c:'Class 11 · Ch 20',f:["The humerus is the long bone of the upper arm.","Each forelimb has 30 bones: humerus, radius, ulna, 8 carpals, 5 metacarpals and 14 phalanges.","Its head fits into the glenoid cavity (ball-and-socket joint); the elbow is a hinge joint."],s:[S([1.95,14.6,0],[2.2,11.8,0],.17,1)]},
+{id:'forearm_b',n:'Radius & ulna',l:'bones',c:'Class 11 · Ch 20',f:["The radius and ulna are the two bones of the forearm.","They link the humerus (elbow, a hinge joint) to the 8 carpals of the wrist."],s:[S([2.2,11.8,.08],[2.45,9.5,.12],.1,1),S([2.3,11.8,-.08],[2.5,9.5,-.05],.1,1)]},
+{id:'hand',n:'Hand bones',l:'bones',c:'Class 11 · Ch 20',f:["8 carpals (wrist), 5 metacarpals (palm) and 14 phalanges (fingers: 2 in the thumb, 3 in every other finger).","The joint between the carpal and metacarpal of the thumb is a saddle joint."],s:[E([2.55,8.9,.1],[.26,.4,.1],1),...[0,1,2,3].map(j=>S([2.45+j*.09,8.55,.1],[2.5+j*.1,7.9-(j===1?0:.12),.1],.045,1)),S([2.35,8.8,.18],[2.2,8.25,.3],.05,1)]},
+{id:'pelvis',n:'Pelvic girdle',l:'bones',c:'Class 11 · Ch 20',f:["Made of two coxal bones. Each coxal bone is formed by fusion of the ilium, ischium and pubis.","The two halves meet in front at the pubic symphysis, which has a fibrous cartilage pad.","The acetabulum is the socket where the femur’s head fits (ball-and-socket hip joint)."],s:[E([1,10.2,-.05],[.8,.7,.28],1,.4),E([.45,9.2,.45],[.3,.3,.2],1),E([.75,8.9,-.05],[.25,.35,.25],1),E([0,9.7,-.5],[.42,.7,.2])]},
+{id:'femur',n:'Femur',l:'bones',c:'Class 11 · Ch 20',f:["The femur (thigh bone) is the longest bone in the body.","Each hindlimb has 30 bones: femur, patella, tibia, fibula, 7 tarsals, 5 metatarsals and 14 phalanges.","The skeleton has 206 bones: 80 axial and 126 appendicular."],s:[S([.85,9.4,0],[.95,5.2,.05],.19,1),E([.5,9.7,0],[.3,.3,.3],1),S([.5,9.7,0],[.85,9.2,0],.11,1)]},
+{id:'patella',n:'Patella (knee cap)',l:'bones',c:'Class 11 · Ch 20',f:["A cup-shaped bone covering the knee joint at the front.","The knee is a hinge joint, like the elbow."],s:[E([.95,5,.35],[.2,.25,.12],1)]},
+{id:'tibia',n:'Tibia & fibula',l:'bones',c:'Class 11 · Ch 20',f:["Tibia and fibula are the two bones of the lower leg; the tibia is the thicker one that carries body weight.","They connect the knee to the 7 tarsals of the ankle."],s:[S([.95,4.9,0],[1,.8,0],.17,1),S([1.3,4.8,-.05],[1.2,.9,-.05],.09,1)]},
+{id:'foot',n:'Foot bones',l:'bones',c:'Class 11 · Ch 20',f:["7 tarsals (ankle), 5 metatarsals (sole) and 14 phalanges (toes).","Foot bones form arches that support the body’s weight while standing and walking."],s:[E([1,.45,.55],[.3,.2,.75],1),E([1,.55,-.1],[.28,.32,.35],1),...[0,1,2,3,4].map(j=>E([.85+j*.1,.3,1.25],[.06,.07,.15],1))]},
+// MUSCLES
+{id:'trap',n:'Trapezius',l:'muscles',c:'Class 11 · Ch 20',f:["Large muscle of the upper back and neck; it lifts and rotates the shoulder blade and helps hold the head upright.",...COMMON],s:[E([0,14.6,-.75],[1.2,.9,.22])]},
+{id:'delt',n:'Deltoid',l:'muscles',c:'Class 11 · Ch 20',f:["Rounded muscle over the shoulder that raises the arm sideways.",...COMMON],s:[E([2,14.5,0],[.6,.6,.6],1)]},
+{id:'pec',n:'Pectoralis major',l:'muscles',c:'Class 11 · Ch 20',f:["Chest muscle that pulls the arm forward and inward.",...COMMON],s:[E([.85,13.7,.8],[.85,.65,.3],1)]},
+{id:'bic',n:'Biceps',l:'muscles',c:'Class 11 · Ch 20',f:["Biceps and triceps work as an antagonistic pair: when the biceps contracts, the elbow bends and the triceps relaxes.",...COMMON],s:[E([2.2,13.2,.28],[.33,1,.33],1)]},
+{id:'tric',n:'Triceps',l:'muscles',c:'Class 11 · Ch 20',f:["Straightens (extends) the elbow while the biceps relaxes – the opposite action of its antagonist.",...COMMON],s:[E([2.2,13.2,-.28],[.33,1,.33],1)]},
+{id:'fore',n:'Forearm muscles',l:'muscles',c:'Class 11 · Ch 20',f:["Move the wrist and fingers through long tendons that run into the hand.",...COMMON],s:[E([2.4,10.7,0],[.3,1,.3],1)]},
+{id:'abs',n:'Rectus abdominis',l:'muscles',c:'Class 11 · Ch 20',f:["Abdominal muscles that bend the trunk forward and support the organs of the abdomen.",...COMMON],s:[E([.33,11.6,.88],[.38,1.3,.22],1)]},
+{id:'lat',n:'Latissimus dorsi',l:'muscles',c:'Class 11 · Ch 20',f:["Broad back muscle that pulls the arm down and backward (used in swimming and climbing).",...COMMON],s:[E([1,12.4,-.8],[.8,1.5,.2],1)]},
+{id:'glut',n:'Gluteus maximus',l:'muscles',c:'Class 11 · Ch 20',f:["The largest muscle of the body; it extends the hip for standing, walking and climbing.",...COMMON],s:[E([.8,9.3,-.7],[.72,.75,.5],1)]},
+{id:'quad',n:'Quadriceps',l:'muscles',c:'Class 11 · Ch 20',f:["Four muscles at the front of the thigh that straighten the knee.",...COMMON],s:[E([.9,7.4,.28],[.5,2,.45],1)]},
+{id:'ham',n:'Hamstrings',l:'muscles',c:'Class 11 · Ch 20',f:["Muscles at the back of the thigh that bend the knee; antagonists of the quadriceps.",...COMMON],s:[E([.9,7.4,-.28],[.45,1.9,.38],1)]},
+{id:'calf',n:'Calf (gastrocnemius)',l:'muscles',c:'Class 11 · Ch 20',f:["Lifts the heel when you stand on your toes; joined to the heel bone by the Achilles tendon.",...COMMON],s:[E([.95,3,-.22],[.38,1.2,.35],1)]},
+{id:'dia',n:'Diaphragm',l:'muscles',c:'Class 11 · Ch 17',f:["A dome-shaped muscular sheet between the thorax and abdomen.","Inspiration: the diaphragm contracts and flattens and the external intercostal muscles lift the ribs, so thoracic volume rises and air rushes in.","Expiration: they relax, thoracic volume falls and air is pushed out."],s:[E([0,11.9,0],[1.2,.12,.7])]},
+// ORGANS
+{id:'brain',n:'Brain',l:'organs',c:'Class 11 · Ch 21',f:["The brain is the central information-processing organ, protected by the skull and covered by three meninges (dura mater, arachnoid, pia mater).","Forebrain: cerebrum, thalamus, hypothalamus. Midbrain. Hindbrain: pons, cerebellum, medulla.","Cerebrum has two hemispheres joined by the corpus callosum; its cortex has sensory, motor and association areas.","Hypothalamus controls body temperature, hunger and thirst; cerebellum controls balance; medulla controls breathing and heart reflexes."],s:[E([.3,16.95,.02],[.4,.66,.8],1),E([0,16.35,-.5],[.45,.3,.3]),S([0,16.4,-.1],[0,15.7,-.2],.13)]},
+{id:'lung',n:'Lungs',l:'organs',c:'Class 11 · Ch 17',f:["Lungs lie in the thoracic cavity, each covered by a double-layered pleura with fluid between.","Air path: nostrils → pharynx → larynx → trachea → bronchi → bronchioles → alveoli.","Alveoli are thin, bag-like and rich in capillaries; O₂ and CO₂ are exchanged there by simple diffusion.","A person breathes 12–16 times a minute; tidal volume is about 500 mL."],s:[E([.9,13.3,-.05],[.62,1.25,.55],1,.08),E([.9,13,.2],[.5,.9,.4],1),S([0,15.1,.05],[0,14.2,.1],.1),S([0,14.2,.1],[.5,13.7,.1],.07,1)]},
+{id:'heart',n:'Heart',l:'organs',c:'Class 11 · Ch 18',f:["About the size of a clenched fist, in the thoracic cavity tilted slightly to the left, enclosed in the pericardium.","Four chambers: two atria (upper) and two ventricles (lower). The tricuspid valve is on the right, the bicuspid (mitral) on the left.","Humans have double circulation: pulmonary (heart ⇄ lungs) and systemic (heart ⇄ body).","The SA node is the pacemaker, generating about 70–75 beats per minute. Cardiac output ≈ stroke volume × heart rate ≈ 5 litres per minute."],s:[E([.3,12.95,.45],[.4,.55,.36],0,.5),U([[.15,13.4,.4],[.1,14,.35],[-.15,14.15,.3],[-.35,13.7,.25]],.11,24),S([-.15,13.4,.4],[-.15,14.5,.35],.09)]},
+{id:'liver',n:'Liver',l:'organs',c:'Class 11 · Ch 16',f:["The largest gland of the body, just below the diaphragm in the upper right abdomen.","Hepatic lobules are its structural and functional units.","It makes bile, stored in the gall bladder; bile emulsifies fats."],s:[E([-.55,11.6,.3],[1.05,.45,.55],0,-.15),E([.35,11.5,.4],[.5,.32,.4])]},
+{id:'stom',n:'Stomach',l:'organs',c:'Class 11 · Ch 16',f:["J-shaped, with three parts: cardiac, fundic and pyloric.","Gastric glands: chief cells make pepsinogen, parietal cells make HCl and intrinsic factor, and mucus cells make mucus.","HCl gives the acidic pH (about 1.8) for pepsin; food becomes a paste called chyme."],s:[E([.55,11.55,.45],[.45,.6,.38],0,.5),E([.2,11.2,.5],[.3,.25,.25])]},
+{id:'gut',n:'Intestines',l:'organs',c:'Class 11 · Ch 16',f:["The small intestine has duodenum, jejunum and ileum; most digestion and absorption of food occurs here.","Villi and microvilli on its inner wall greatly increase the surface area for absorption.","The large intestine has caecum, colon and rectum; it absorbs water and forms faeces."],s:[U(coil,.11,220),U([[-.95,9.5,.35],[-.98,10.3,.38],[-.95,11.2,.4],[0,11.25,.42],[.95,11.2,.4],[.98,10.3,.38],[.9,9.6,.35],[.5,9.2,.3]],.14,60)]}
+];
+const COL={bones:0xece4d0,muscles:0xcf5757,organs:0xe39ab0};
+const OC={brain:0xe8a0b4,lung:0x9ec9e8,heart:0xc0242f,liver:0x8a4b2a,stom:0xe0a47a,gut:0xd9a0a0};
+// scene
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+const d1=new THREE.DirectionalLight(0xffffff,.8);d1.position.set(5,12,10);scene.add(d1);
+const d2=new THREE.DirectionalLight(0x88aaff,.4);d2.position.set(-6,6,-8);scene.add(d2);scene.add(new THREE.HemisphereLight(0xbcd2ff,0x223055,.5));
+{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(120,160,255,.55)');g.addColorStop(1,'rgba(120,160,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const gr=new THREE.Mesh(new THREE.CircleGeometry(7,48),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));gr.rotation.x=-Math.PI/2;gr.position.y=-.02;scene.add(gr)}
+const gS=new THREE.SphereGeometry(1,22,16),gR=new THREE.TorusGeometry(1,.04,8,40,Math.PI*1.78),GC={},Y=new THREE.Vector3(0,1,0);gR.rotateZ(.61*Math.PI);
+function build(sp,mat){const out=[];for(const s of(sp.m?[1,-1]:[1])){let m;
+ if(sp.t==='e'){m=new THREE.Mesh(gS,mat);m.position.set(sp.p[0]*s,sp.p[1],sp.p[2]);m.scale.set(...sp.k);if(sp.q)m.rotation.z=sp.q*s}
+ else if(sp.t==='r'){m=new THREE.Mesh(gR,mat);m.rotation.x=Math.PI/2+.14;m.position.y=sp.y;m.scale.set(sp.rad,sp.rad*.72,sp.rad)}
+ else if(sp.t==='u'){m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sp.pts.map(v=>new THREE.Vector3(v[0],v[1],v[2]))),sp.n||80,sp.r,8),mat)}
+ else{const a=new THREE.Vector3(sp.a[0]*s,sp.a[1],sp.a[2]),b=new THREE.Vector3(sp.b[0]*s,sp.b[1],sp.b[2]),d=b.clone().sub(a),q=sp.q||1,kk=mat.userData.kn&&sp.r>=.09?1.45:1;m=new THREE.Mesh(GC[q]||(GC[q]=new THREE.CylinderGeometry(q,1,1,16)),mat);m.scale.set(sp.r,d.length(),sp.r);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(Y,d.normalize());[[a,sp.r*kk],[b,sp.r*q*kk]].forEach(([c,r])=>{const k=new THREE.Mesh(gS,mat);k.position.copy(c);k.scale.setScalar(r);out.push(k)})}
+ out.push(m)}return out}
+const LG={};['skin','muscles','bones','organs'].forEach(k=>{LG[k]=new THREE.Group();scene.add(LG[k])});
+const picks=[],byId={};
+const FIB=(()=>{const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');for(let i=0;i<128;i+=2){x.fillStyle='hsl(0,45%,'+(68+Math.random()*32)+'%)';x.fillRect(i,0,2,64)}const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.repeat.set(2,1);return t})();
+P.forEach(p=>{p.mat=new THREE.MeshStandardMaterial({color:p.l==='organs'?OC[p.id]:COL[p.l],roughness:p.l==='organs'?.35:.55,metalness:.05});
+ if(p.l==='muscles'){p.mat.map=FIB;p.mat.roughness=.7}if(p.l==='bones'){p.mat.roughness=.8;p.mat.userData.kn=1}if(p.id==='skull'){p.mat.transparent=true;p.mat.opacity=.6}
+ p.g=new THREE.Group();p.on=true;p.s.forEach(sp=>build(sp,p.mat).forEach(m=>{m.userData.id=p.id;p.g.add(m);picks.push(m)}));LG[p.l].add(p.g);byId[p.id]=p});
+const skinMat=new THREE.MeshStandardMaterial({color:0x8fb8ff,transparent:true,opacity:.13,depthWrite:false,roughness:.4,side:THREE.DoubleSide});
+[E([0,16.7,0],[1,1.15,1.1]),E([0,16.3,1.1],[.14,.22,.2]),E([.95,16.5,0],[.1,.3,.2],1),E([1.85,14.5,0],[.65,.6,.62],1),S([2,14.5,0],[2.25,11.8,0],.5,1,.8),S([2.25,11.8,0],[2.55,9.2,.1],.4,1,.7),E([2.57,8.5,.1],[.32,.8,.2],1),S([.85,9.4,0],[1,5.1,0],.82,1,.7),S([1,5.1,0],[1,.8,0],.55,1,.6),E([1,.4,.5],[.42,.32,.9],1)].forEach(sp=>build(sp,skinMat).forEach(m=>LG.skin.add(m)));
+const tor=new THREE.Mesh(new THREE.LatheGeometry([[0,8.7],[1.3,8.8],[1.65,9.4],[1.78,10.1],[1.55,11],[1.45,11.8],[1.6,12.8],[1.8,13.7],[1.7,14.4],[1.2,14.9],[.58,15.2],[.5,15.9]].map(v=>new THREE.Vector2(v[0],v[1])),40),skinMat);tor.scale.z=.62;LG.skin.add(tor);
+LG.muscles.visible=false;
+// camera orbit
+let th=.5,ph=1.35,dist=34,tgt=new THREE.Vector3(0,8.5,0),tgtG=tgt.clone(),home={th:.5,ph:1.35,dist:34};
+function place(){tgt.lerp(tgtG,.12);cam.position.set(tgt.x+dist*Math.sin(ph)*Math.sin(th),tgt.y+dist*Math.cos(ph),tgt.z+dist*Math.sin(ph)*Math.cos(th));cam.lookAt(tgt)}
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(stage);size();
+(function loop(){requestAnimationFrame(loop);place();renderer.render(scene,cam)})();
+// interaction
+const cv=renderer.domElement,ray=new THREE.Raycaster(),mv=new THREE.Vector2(),pts=new Map();let moved=0,pd=0,cur=null,hov=null;
+function vis(m){for(let o=m;o;o=o.parent)if(!o.visible)return false;return true}
+function hit(e){const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(picks.filter(vis));return h.length?byId[h[0].object.userData.id]:null}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(pts.size===2){const[a,b]=[...pts.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
+cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);
+ if(!p){const h=hit(e);if(h!==hov){hov=h;cv.style.cursor=h?'pointer':'grab';tip.textContent=h?h.n:'Drag to rotate · scroll/pinch to zoom';paint()}return}
+ const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+ if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);dist=Math.min(60,Math.max(10,dist*pd/d));pd=d}
+ else{th-=dx*.008;ph=Math.min(2.6,Math.max(.4,ph-dy*.008))}});
+cv.addEventListener('pointerup',e=>{if(pts.size===1&&moved<6){const h=hit(e);if(h)select(h)}pts.delete(e.pointerId)});
+cv.addEventListener('pointercancel',e=>pts.delete(e.pointerId));
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(60,Math.max(10,dist*(1+e.deltaY*.001)))},{passive:false});
+const tip=document.getElementById('tip');
+function paint(){P.forEach(p=>p.mat.emissive.setHex(p===cur?0x1d4ed8:p===hov?0x12306e:0))}
+// layers
+document.querySelectorAll('#layers [data-l]').forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);LG[b.dataset.l].visible=on});
+document.getElementById('rst').onclick=()=>{th=home.th;ph=home.ph;dist=home.dist;tgtG.set(0,8.5,0)};
+// learn panel
+const L=document.getElementById('learn');
+function el(t,txt,cls){const e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;return e}
+function renderLearn(){L.textContent='';
+ if(cur){L.append(el('h2',cur.n));const t=el('div');t.append(el('span',cur.l[0].toUpperCase()+cur.l.slice(1,-1)+(cur.l==='bones'?'':''),'tag'),el('span',cur.c,'tag'));L.append(t);
+  const ul=el('ul');cur.f.forEach(x=>ul.append(el('li',x)));L.append(ul);
+  const r=el('div',null,'row'),rm=el('button',cur.on?'➖ Remove this part':'➕ Add this part back','btn ghost');
+  rm.onclick=()=>{cur.on=!cur.on;cur.g.visible=cur.on;renderLearn()};
+  const ai=el('button','🤖 Ask AI about this','btn');ai.onclick=()=>{tab(2);send('Explain the '+cur.n+' in simple words with an easy example to remember.')};
+  r.append(rm,ai);L.append(r)}
+ else L.append(el('h2','Welcome! 👋'),el('p','Tap any bone, muscle or organ on the 3D body to see its notes here. Use the layer buttons under the model to add or remove skin, muscles, bones and organs, or pick a part from the lists below.','' ));
+ const rows=[['bones','🦴 Bones'],['muscles','💪 Muscles'],['organs','🫁 Organs']];
+ rows.forEach(([k,lab])=>{const d=el('details');if(cur&&cur.l===k)d.open=true;d.append(el('summary',lab));const w=el('div',null,'plist');
+  P.filter(p=>p.l===k).forEach(p=>{const b=el('button',p.n,'chip'+(p.on?'':' off'));b.onclick=()=>{if(!p.on){p.on=true;p.g.visible=true}if(!LG[k].visible){LG[k].visible=true;document.querySelector('[data-l='+k+']').setAttribute('aria-pressed','true')}select(p)};w.append(b)});d.append(w);L.append(d)});
+ const ra=el('button','↺ Restore all removed parts','btn ghost');ra.onclick=()=>{P.forEach(p=>{p.on=true;p.g.visible=true});renderLearn()};L.append(ra)}
+function select(p){cur=p;const b=new THREE.Box3().setFromObject(p.g).getCenter(new THREE.Vector3());tgtG.set(b.x*.5,b.y,b.z*.5);paint();tab(1);renderLearn()}
+// tabs & chat
+function tab(n){t1.setAttribute('aria-selected',n===1);t2.setAttribute('aria-selected',n===2);L.style.display=n===1?'':'none';chat.classList.toggle('on',n===2)}
+t1.onclick=()=>tab(1);t2.onclick=()=>tab(2);
+const log=document.getElementById('log'),hist=[];let sample=null,busy=false;
+function msg(c,t){const m=el('div',t,'m '+c);log.append(m);log.scrollTop=log.scrollHeight;return m}
+msg('b','Hi! I’m your biology tutor. Ask me anything about the human body – or select a part on the model and tap “Ask AI about this”.');
+['How does the heart pump blood?','Difference between bones and cartilage?','What is the sliding filament theory?','How do we breathe?'].forEach(q=>{const b=el('button',q,'chip');b.type='button';b.onclick=()=>send(q);sug.append(b)});
+if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s}).catch(()=>{})else sample=async(input,o)=>{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:input})});const j=await r.json().catch(()=>({}));if(!r.ok)throw{code:r.status===429?'rate_limited':'error'};o&&o.onText&&o.onText({text:j.text});return{text:j.text}};
+async function send(q){q=(q||'').trim();if(!q||busy)return;msg('u',q);
+ if(!sample){msg('b','The AI tutor isn’t available in this view right now. Please try again in a moment, or read the notes in the Learn tab.');return}
+ busy=true;go.disabled=true;const out=msg('b','Thinking…');
+ const sys='You are a friendly biology tutor for Indian school students (NCERT Class 10–12). Explain simply and accurately in under 150 words. Use short bullets, an analogy or a memory trick when helpful. Stay on human body and biology topics; politely redirect otherwise. The student currently has this part selected in a 3D model: '+(cur?cur.n:'nothing')+'.';
+ const past=hist.slice(-6);while(past.length&&past[0].role!=='user')past.shift();
+ const input=[...past,{role:'user',content:sys+'\n\nStudent question: '+q}];
+ try{const r=await sample(input,{cache:false,onText:({text})=>{out.textContent=text;log.scrollTop=log.scrollHeight}});
+  out.textContent=r.text;hist.push({role:'user',content:q},{role:'assistant',content:r.text})}
+ catch(e){out.textContent=(e&&e.code==='rate_limited')?'Too many questions at once – please wait a moment and try again.':'Sorry, I couldn’t answer that just now. Please try again.'}
+ busy=false;go.disabled=false}
+f.onsubmit=e=>{e.preventDefault();const v=q.value;q.value='';send(v)};
+renderLearn();tab(1);
+</script>
+</body>
+</html>
